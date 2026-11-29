@@ -52,6 +52,36 @@ ChatGPT does not approve based only on Codex's written summary. The actual diff 
 6. ChatGPT re-audits the updated pull request.
 7. The user merges only after a `PASS` or accepted `PASS WITH NOTES` result.
 
+## Core engineering principles
+
+These rules favor caution over speed; use judgment for trivial tasks. They apply alongside all project-specific security, reliability, and verification requirements below.
+
+### Think before coding
+- State material assumptions explicitly before implementation. Do not conceal uncertainty.
+- If multiple interpretations would materially change the outcome, present the alternatives and tradeoffs rather than silently choosing.
+- Prefer a simpler approach when it meets the goal; challenge unnecessary complexity.
+- If a material ambiguity prevents safe or correct implementation, identify it and ask before proceeding.
+
+### Simplicity first
+- Write the minimum code that satisfies the requested outcome.
+- Do not add unrequested features, speculative abstractions, single-use abstractions, or unnecessary configurability.
+- Avoid handling impossible scenarios, but retain required validation, security, failure handling, and reliability safeguards.
+- Review the solution for avoidable complexity and simplify it before submission.
+
+### Surgical changes
+- Match the existing code style. Do not reformat, refactor, or improve unrelated code or comments.
+- Report unrelated dead code or defects instead of changing them.
+- Remove imports, variables, and functions made unused by your own changes; leave pre-existing dead code untouched unless requested.
+- Every changed line must be traceable to the requested outcome.
+
+### Goal-driven execution
+- Define observable success criteria before making changes.
+- For bugs, reproduce the failure with a test or documented reproducible check, then verify the fix.
+- For validation, test invalid inputs and expected valid inputs.
+- For refactoring, establish a passing baseline and verify behavior remains unchanged afterward.
+- For multi-step tasks, give a brief plan with a verification check for each step.
+- Iterate until the success criteria are verified; explicitly report any blocked or unverified checks.
+
 ## Working rules
 1. Inspect the relevant files before editing.
 2. Do not rewrite unrelated files.
