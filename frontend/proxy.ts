@@ -1,8 +1,16 @@
 import { NextResponse, type NextRequest } from "next/server";
 
+const JOBS_GMAIL_ROUTES = new Set([
+  "/api/applix/connect-gmail",
+  "/api/applix/gmail-status",
+  "/api/applix/revoke-gmail",
+  "/api/google/callback",
+]);
+
 // Legacy Calsie routes still depend on the old database. Keep them outside
 // the fresh Jobs-project application until each feature is rebuilt there.
 export function proxy(request: NextRequest) {
+  if (JOBS_GMAIL_ROUTES.has(request.nextUrl.pathname)) return NextResponse.next();
   if (request.nextUrl.pathname.startsWith("/api/")) {
     return NextResponse.json({ error: "This legacy service is not available in the new Calsie app." }, { status: 410 });
   }
