@@ -21,6 +21,10 @@ export async function GET(req: NextRequest) {
   };
   let binding: BrowserBinding | undefined;
   let claimed = false;
+  function fail(code: string): never {
+    failureCode = code;
+    throw new Error(code);
+  }
   let failureCode = "GMAIL_INVALID_STATE";
   try {
     binding = unseal<BrowserBinding>(req.cookies.get(config.cookieName)?.value || "", config.key, "oauth-browser");
@@ -36,16 +40,26 @@ export async function GET(req: NextRequest) {
       return finish("access_denied");
     }
     const code = req.nextUrl.searchParams.get("code");
-    if (!code || code.length > 4096) throw new Error("GMAIL_CODE_MISSING");
+    if (!code || code.length > 4096) fail("GMAIL_CODE_MISSING");
     failureCode = "GMAIL_EXCHANGE_FAILED";
     const exchange = await fetch("https://oauth2.googleapis.com/token", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({ code, client_id: config.clientId, client_secret: config.clientSecret, redirect_uri: config.redirectUri, grant_type: "authorization_code" }),
       signal: AbortSignal.timeout(15000), cache: "no-store" });
     const tokens = await exchange.json();
-    if (!exchange.ok || !tokens.access_token || !tokens.refresh_token || !hasSendScope(tokens.scope) || tokens.token_type?.toLowerCase() !== "bearer") throw new Error(failureCode);
+    if (!exchange.ok) {
+      if (tokens?.error === "invalid_client") fail("GMAIL_INVALID_CLIENT");
+      if (tokens?.error === "invalid_grant") fail("GMAIL_INVALID_GRANT");
+      fail("GMAIL_TOKEN_ENDPOINT_REJECTED");
+    }
+    if (!tokens?.access_token) fail("GMAIL_ACCESS_TOKEN_MISSING");
+    if (!tokens.refresh_token) fail("GMAIL_REFRESH_TOKEN_MISSING");
+    if (!hasSendScope(tokens.scope)) fail("GMAIL_SEND_SCOPE_MISSING");
+    if (tokens.token_type?.toLowerCase() !== "bearer") fail("GMAIL_TOKEN_TYPE_INVALID");
+    failureCode = "GMAIL_PROFILE_FETCH_FAILED";
     const profileResponse = await fetch("https://openidconnect.googleapis.com/v1/userinfo", { headers: { Authorization: `Bearer ${tokens.access_token}` }, signal: AbortSignal.timeout(10000), cache: "no-store" });
     const profile = await profileResponse.json();
-    if (!profileResponse.ok || typeof profile.email !== "string" || profile.email_verified !== true || typeof profile.sub !== "string") throw new Error(failureCode);
+    if (!profileResponse.ok) fail("GMAIL_PROFILE_FETCH_FAILED");
+    if (typeof profile.email !== "string" || profile.email_verified !== true || typeof profile.sub !== "string") fail("GMAIL_PROFILE_INVALID");
     failureCode = "GMAIL_STORAGE_FAILED";
     // Tokens are bound to the local user; Google email may be a dedicated account different from login.
     const saved = await transition("complete", user.id, { attempt_id: binding.attemptId, gmail_email: profile.email, google_subject: profile.sub,
