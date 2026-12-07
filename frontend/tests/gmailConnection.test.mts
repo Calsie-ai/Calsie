@@ -154,3 +154,11 @@ test("connect requires both current consents and creates browser-bound HttpOnly 
   const ciphertext = cookies.split(";")[0].split("=").slice(1).join("=");
   const bound = security.unseal(decodeURIComponent(ciphertext), key, "oauth-browser"); assert.equal(bound.userId, userId); assert.equal(bound.nonce, url.searchParams.get("state"));
 });
+
+test("configuration diagnostics log only the setting name", (t) => {
+  const log = t.mock.method(console, "error", () => {});
+  assert.throws(() => security.encryptionKey("private-test-value"), /GMAIL_CONFIGURATION/);
+  assert.deepEqual(log.mock.calls[0].arguments, [
+    "Gmail configuration validation failed", { variable: "GMAIL_TOKEN_ENCRYPTION_KEY" },
+  ]);
+});

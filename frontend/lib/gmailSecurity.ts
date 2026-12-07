@@ -4,14 +4,19 @@ export const JOBS_PROJECT_URL = "https://ibgmpamvkvjzdxirzxzr.supabase.co";
 export const GMAIL_SCOPES = ["openid", "email", "https://www.googleapis.com/auth/gmail.send"];
 export const GMAIL_STATE_TTL_SECONDS = 600;
 
+export function configError(variable: "GMAIL_SUPABASE_URL" | "GMAIL_SUPABASE_SERVICE_ROLE_KEY" | "GOOGLE_CLIENT_ID" | "GOOGLE_CLIENT_SECRET" | "GOOGLE_REDIRECT_URI" | "GMAIL_TOKEN_ENCRYPTION_KEY", code = "GMAIL_CONFIGURATION") {
+  console.error("Gmail configuration validation failed", { variable });
+  return new Error(code);
+}
+
 export function encryptionKey(value: string | undefined): Buffer {
-  if (!value || !/^[A-Za-z0-9+/]{43}=$/.test(value)) throw new Error("GMAIL_CONFIGURATION");
+  if (!value || !/^[A-Za-z0-9+/]{43}=$/.test(value)) throw configError("GMAIL_TOKEN_ENCRYPTION_KEY");
   const key = Buffer.from(value, "base64");
-  if (key.length !== 32) throw new Error("GMAIL_CONFIGURATION");
+  if (key.length !== 32) throw configError("GMAIL_TOKEN_ENCRYPTION_KEY");
   return key;
 }
 export function assertJobsProject(url: string | undefined) {
-  if (url !== JOBS_PROJECT_URL) throw new Error("GMAIL_PROJECT_MISMATCH");
+  if (url !== JOBS_PROJECT_URL) throw configError("GMAIL_SUPABASE_URL", "GMAIL_PROJECT_MISMATCH");
 }
 export function seal(value: unknown, key: Buffer, purpose: string): string {
   const iv = randomBytes(12);

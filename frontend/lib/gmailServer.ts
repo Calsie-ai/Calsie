@@ -2,7 +2,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
-import { assertJobsProject, encryptionKey } from "./gmailSecurity";
+import { assertJobsProject, configError, encryptionKey } from "./gmailSecurity";
 
 export function gmailConfig() {
   assertJobsProject(process.env.GMAIL_SUPABASE_URL);
@@ -10,10 +10,13 @@ export function gmailConfig() {
   const clientId = process.env.GOOGLE_CLIENT_ID;
   const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
   const redirectUri = process.env.GOOGLE_REDIRECT_URI;
-  if (!serviceKey || !clientId || !clientSecret || !redirectUri) throw new Error("GMAIL_CONFIGURATION");
+  if (!serviceKey) throw configError("GMAIL_SUPABASE_SERVICE_ROLE_KEY");
+  if (!clientId) throw configError("GOOGLE_CLIENT_ID");
+  if (!clientSecret) throw configError("GOOGLE_CLIENT_SECRET");
+  if (!redirectUri || !URL.canParse(redirectUri)) throw configError("GOOGLE_REDIRECT_URI");
   const redirect = new URL(redirectUri);
   if ((redirect.protocol !== "https:" && !(redirect.protocol === "http:" && redirect.hostname === "localhost"))
-    || redirect.pathname !== "/api/google/callback" || redirect.search || redirect.hash || redirect.username || redirect.password) throw new Error("GMAIL_CONFIGURATION");
+    || redirect.pathname !== "/api/google/callback" || redirect.search || redirect.hash || redirect.username || redirect.password) throw configError("GOOGLE_REDIRECT_URI");
   return { url: process.env.GMAIL_SUPABASE_URL!, serviceKey, clientId, clientSecret, redirectUri, origin: redirect.origin,
     cookieName: redirect.protocol === "https:" ? "__Host-calsie-gmail" : "calsie-gmail-local", secure: redirect.protocol === "https:",
     key: encryptionKey(process.env.GMAIL_TOKEN_ENCRYPTION_KEY) };
