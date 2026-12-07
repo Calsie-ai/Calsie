@@ -162,3 +162,13 @@ test("configuration diagnostics log only the setting name", (t) => {
     "Gmail configuration validation failed", { variable: "GMAIL_TOKEN_ENCRYPTION_KEY" },
   ]);
 });
+
+test("callback records distinct token and permission failures", async () => {
+  for (const [options, expected] of [
+    [{ noRefresh: true }, "GMAIL_REFRESH_TOKEN_MISSING"],
+    [{ noScope: true }, "GMAIL_SEND_SCOPE_MISSING"],
+  ] as const) {
+    const result = await callback(options);
+    assert.equal(result.calls.at(-1)?.data.error_code, expected);
+  }
+});
