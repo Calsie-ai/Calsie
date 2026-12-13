@@ -11,7 +11,7 @@ type Props = {
   purchasedTemplate?: CampaignTemplate | null;
   resumeReady: boolean;
   resumeName: string;
-  gmailReady: boolean;
+  gmailReady: boolean | null;
   approvedCount: number;
   passedCount: number;
   greetingName: string;
@@ -192,9 +192,9 @@ export default function OverviewDashboard({
         <StatCard
           icon={Mail}
           title="AI Email Send"
-          sub={gmailReady ? "Email connected" : "Email not connected"}
+          sub={gmailReady === null ? "Email status unverified" : gmailReady ? "Email connected" : "Email not connected"}
           dot={gmailReady ? "ready" : "attention"}
-          footLabel={gmailReady ? "Connected" : "Connect now"}
+          footLabel={gmailReady === null ? "Check status" : gmailReady ? "Connected" : "Connect now"}
           onAction={gmailReady ? undefined : onConnectGmail}
         />
         <StatCard
