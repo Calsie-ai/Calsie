@@ -133,7 +133,6 @@ export default function DashboardWorkspace() {
   const [profileRow, setProfileRow] = useState<ProfileRow | null>(null);
   const [resumeSignals, setResumeSignals] = useState<ProfileResumeSignals>({});
   const paymentCheckRef = useRef("");
-  const gmailCheckRef = useRef("");
   const { abortAction, runAction, states: actionStates } = useActionStates(DASHBOARD_ACTION_KEYS);
   const notifications = useNotifications(user?.id);
 
@@ -248,7 +247,6 @@ export default function DashboardWorkspace() {
     };
   }, [
     abortAction,
-    gmailRetryNonce,
     pathname,
     paymentRetryNonce,
     query,
@@ -262,6 +260,9 @@ export default function DashboardWorkspace() {
   ]);
   useEffect(() => {
     if (status !== "authenticated" || !session?.access_token) { setGmailReady(false); return; }
+    // Wait for the return handler to remove OAuth parameters before checking once.
+    const gmailReturn = parseExternalReturn(new URLSearchParams(query));
+    if (gmailReturn?.kind === "gmail_connected" || gmailReturn?.kind === "gmail_error") return;
     let activeEffect = true;
     void runAction("verifyGmail", async ({ signal }) => {
       const response = await fetch("/api/applix/gmail-status", { signal, cache: "no-store", headers: { Authorization: `Bearer ${session.access_token}` } });
@@ -270,6 +271,9 @@ export default function DashboardWorkspace() {
       if (!activeEffect) return;
       if (outcome.outcome === "success") {
         setGmailReady(outcome.value.connected);
+        if (!outcome.value.connected && gmailRetryNonce > 0) {
+          setNotice({ type: "info", actionKey: "verifyGmail", message: "Gmail is disconnected. Connect Google to continue." });
+        }
         if (outcome.value.connected && gmailRetryNonce > 0) reportSuccess("verifyGmail", `Gmail connected: ${outcome.value.gmail_email}.`);
       } else if (outcome.outcome === "error") {
         setGmailReady(false);
@@ -277,7 +281,7 @@ export default function DashboardWorkspace() {
       }
     });
     return () => { activeEffect = false; abortAction("verifyGmail"); };
-  }, [status, session?.access_token, user?.id, gmailRetryNonce, runAction, abortAction, reportError, reportSuccess]);
+  }, [status, session?.access_token, user?.id, query, gmailRetryNonce, runAction, abortAction, reportError, reportSuccess]);
 
   useEffect(() => {
     const receiveTrackerCounts = (event: MessageEvent) => {
@@ -748,13 +752,11 @@ export default function DashboardWorkspace() {
                 <button
                   type="button"
                   className="ws-btn-outline"
-                  disabled={isActionLoading(actionStates, "verifyGmail")}
                   onClick={() => {
-                    gmailCheckRef.current = "";
                     setGmailRetryNonce((value) => value + 1);
                   }}
                 >
-                  Check Gmail status
+                  {isActionLoading(actionStates, "verifyGmail") ? "Checking… Retry now" : "Check Gmail status"}
                 </button>
               ) : null}
             </span>
