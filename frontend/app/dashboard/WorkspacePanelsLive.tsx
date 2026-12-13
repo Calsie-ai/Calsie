@@ -62,6 +62,7 @@ type Props = BaseProps & {
   onOpenTracker: () => void;
   onBrowseTemplates: () => void;
   onOpenResumePanel: () => void;
+  onRetryGmailStatus: () => void;
   onOpenGmailPanel: () => void;
   onOpenCampaignPanel: () => void;
   onNavigatePanel: (panel: WorkspaceTab) => void;
@@ -337,7 +338,7 @@ export default function WorkspacePanelsLive(props: Props) {
   if (props.active === "overview") return <OverviewDashboard campaign={props.campaign} purchasedTemplate={props.purchasedTemplate} resumeReady={props.resumeReady} resumeName={props.resumeName} gmailReady={props.gmailReady} approvedCount={props.approvedCount} passedCount={props.passedCount} greetingName={props.greetingName} templates={templates} templatesLoading={loading && templates.length === 0} onOpenTemplate={(template) => props.onOpenTemplateDeepLink(template.slug || template.id)} onOpenTracker={props.onOpenTracker} onBrowseTemplates={props.onBrowseTemplates} onUpdateResume={props.onOpenResumePanel} onConnectGmail={props.onOpenGmailPanel} onSetUpCampaign={props.onOpenCampaignPanel} />;
   if (props.active === "resume") return <ResumePreviewPanel resumeReady={props.resumeReady} resumeName={props.resumeName} uploadState={props.actionStates.uploadResume} onResumeUpload={props.onResumeUpload} />;
   if (props.active === "buildResume") return <BuildResumePanel uploadState={props.actionStates.uploadResume} onResumeUpload={props.onResumeUpload} />;
-  if (props.active === "gmail") return <GmailPanel gmailReady={props.gmailReady} actionStates={props.actionStates} onConnectGmail={props.onConnectGmail} onRevokeGmail={props.onRevokeGmail} />;
+  if (props.active === "gmail") return <GmailPanel onRetryStatus={props.onRetryGmailStatus} gmailReady={props.gmailReady} actionStates={props.actionStates} onConnectGmail={props.onConnectGmail} onRevokeGmail={props.onRevokeGmail} />;
   if (props.active === "profile") return (
     <ProfilePanel
       userId={props.userHint}
