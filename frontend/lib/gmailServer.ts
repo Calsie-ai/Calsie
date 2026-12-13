@@ -23,11 +23,24 @@ export function gmailConfig() {
 }
 export function gmailDb() {
   const config = gmailConfig();
-  return createClient(config.url, config.serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  return createClient(config.url, config.serviceKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: {
+      fetch: (input, init) => {
+        if (!String(input).startsWith(config.url + "/auth/v1/user")) return fetch(input, init);
+        const deadline = AbortSignal.timeout(8000);
+        const signal = init?.signal ? AbortSignal.any([init.signal, deadline]) : deadline;
+        return fetch(input, { ...init, signal });
+      },
+    },
+  });
 }
 export async function gmailUser(accessToken: string) {
   if (!accessToken || accessToken.length > 8000) throw new Error("GMAIL_AUTH_REQUIRED");
   const { data, error } = await gmailDb().auth.getUser(accessToken);
+  if (error && (error.status === undefined || error.status === 0 || error.status === 429 || error.status >= 500)) {
+    throw new Error("GMAIL_AUTH_UNAVAILABLE");
+  }
   if (error || !data.user) throw new Error("GMAIL_AUTH_REQUIRED");
   // getUser verifies the JWT. Check the corresponding session still exists as logout
   // revokes the refresh session before the access JWT itself expires.
