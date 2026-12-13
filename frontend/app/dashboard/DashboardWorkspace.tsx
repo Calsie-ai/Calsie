@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ArrowRight, CloudUpload, Recycle, X } from "lucide-react";
 import { useAuth } from "../providers/AuthProvider";
@@ -259,14 +259,19 @@ export default function DashboardWorkspace() {
     status,
     user,
   ]);
+  // Panel navigation changes the URL and reportError, but not the Gmail session.
+  const gmailResult = parseExternalReturn(new URLSearchParams(query));
+  const waitingForGmailCleanup = gmailResult?.kind === "gmail_connected" || gmailResult?.kind === "gmail_error";
+  const reportGmailExpiry = useEffectEvent((error: unknown) => {
+    reportError("verifyGmail", error, "Sign in again to check Gmail.");
+  });
   useEffect(() => {
     if (status !== "authenticated" || !session?.access_token) { setGmailReady(null); return; }
-    // Wait for the return handler to remove OAuth parameters before checking once.
-    const gmailReturn = parseExternalReturn(new URLSearchParams(query));
-    if (gmailReturn?.kind === "gmail_connected" || gmailReturn?.kind === "gmail_error") return;
+    if (waitingForGmailCleanup) return;
     let activeEffect = true;
     void runAction("verifyGmail", async ({ signal }) => {
       const response = await fetch("/api/applix/gmail-status", { signal, cache: "no-store", headers: { Authorization: `Bearer ${session.access_token}` } });
+      if (response.status === 429) throw new Error("GMAIL_RATE_LIMITED");
       return readJsonResponse<{ connected: boolean; gmail_email: string | null }>(response, "Could not check Gmail connection.");
     }, { replace: true, timeoutMs: ACTION_TIMEOUTS.gmail, errorMessage: "Could not check Gmail connection." }).then((outcome) => {
       if (!activeEffect) return;
@@ -281,14 +286,16 @@ export default function DashboardWorkspace() {
       } else if (outcome.outcome === "error") {
         setGmailReady(null);
         if (isSessionExpiryError(outcome.error)) {
-          reportError("verifyGmail", outcome.error, "Sign in again to check Gmail.");
+          reportGmailExpiry(outcome.error);
+        } else if (outcome.error instanceof Error && outcome.error.message === "GMAIL_RATE_LIMITED") {
+          setNotice({ type: "error", actionKey: "verifyGmail", message: "Please wait 30 seconds before checking Gmail again." });
         } else {
           setNotice({ type: "error", actionKey: "verifyGmail", message: "Could not verify the saved Gmail connection." });
         }
       }
     });
     return () => { activeEffect = false; abortAction("verifyGmail"); };
-  }, [status, session?.access_token, user?.id, query, gmailRetryNonce, runAction, abortAction, reportError, reportSuccess]);
+  }, [status, session?.access_token, user?.id, waitingForGmailCleanup, gmailRetryNonce, runAction, abortAction, reportSuccess]);
 
   useEffect(() => {
     const receiveTrackerCounts = (event: MessageEvent) => {
