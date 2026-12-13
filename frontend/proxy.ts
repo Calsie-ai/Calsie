@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 const JOBS_GMAIL_ROUTES = new Set([
   "/api/applix/connect-gmail",
   "/api/applix/gmail-status",
+  "/api/applix/application-mail",
   "/api/applix/revoke-gmail",
   "/api/google/callback",
 ]);

@@ -1,0 +1,81 @@
+.bar {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 12px;
+  font-size: 14px;
+}
+.bar label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  font-weight: 600;
+}
+.bar :is(select, input, textarea) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  padding: 10px;
+  background: #20242b;
+  color: white;
+  border: 1px solid #59616e;
+  border-radius: 8px;
+  font: inherit;
+  font-weight: 400;
+}
+.bar select {
+  width: min(430px, 72vw);
+}
+.bar button {
+  padding: 10px 14px;
+  background: #f97921;
+  border: 0;
+  border-radius: 8px;
+  color: #231207;
+  cursor: pointer;
+  font-weight: 700;
+}
+.bar button:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+.bar > button + button,
+.modal button:not(:last-child) {
+  background: #363d48;
+  color: white;
+}
+.bar p {
+  color: #f77756;
+}
+.modal {
+  margin: auto;
+  background: #171a20;
+  color: #fff;
+  border: 1px solid #454b56;
+  border-radius: 16px;
+  padding: 22px;
+  width: min(570px, 92vw);
+  max-height: 90dvh;
+  overflow: auto;
+}
+.modal form,
+.modal fieldset {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  border: none;
+  padding: 0;
+  margin: 0;
+}
+.modal form > div {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: end;
+}
+.modal a {
+  color: #ffa767;
+  overflow-wrap: anywhere;
+}

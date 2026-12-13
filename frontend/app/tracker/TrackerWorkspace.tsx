@@ -1,5 +1,6 @@
 "use client";
 
+import ApplicationMail from "./ApplicationMail";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -363,6 +364,7 @@ export default function TrackerWorkspace({ embedded: embeddedOverride, initialVi
 
         {tab === "tracker" && (
           <section className={styles.trackerSheetSection}>
+            {campaign && approvedOpportunities.length > 0 && <ApplicationMail key={campaign.id} agent={campaign.id} />}
             <div className={styles.trackerTitleRow}><strong>CALSIE TRACKER</strong><span>{approvedOpportunities.length} smashed opportunit{approvedOpportunities.length === 1 ? "y" : "ies"}</span></div>
             {approvedOpportunities.length > 0 ? (
               <div className={styles.historyWrap}><div className={styles.sheetCanvas} style={sheetStyle}><table className={`${styles.sheet} ${styles.trackerSheet}`}>
