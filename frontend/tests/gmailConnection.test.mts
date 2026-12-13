@@ -120,14 +120,20 @@ test("server auth validates user before session lookup and rejects revoked sessi
   const names = ["GMAIL_SUPABASE_URL", "GMAIL_SUPABASE_SERVICE_ROLE_KEY", "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "GOOGLE_REDIRECT_URI", "GMAIL_TOKEN_ENCRYPTION_KEY"];
   const saved = Object.fromEntries(names.map(n => [n, process.env[n]]));
   Object.assign(process.env, { GMAIL_SUPABASE_URL: security.JOBS_PROJECT_URL, GMAIL_SUPABASE_SERVICE_ROLE_KEY: "new-service-key", GOOGLE_CLIENT_ID: "client", GOOGLE_CLIENT_SECRET: "secret", GOOGLE_REDIRECT_URI: config.redirectUri, GMAIL_TOKEN_ENCRYPTION_KEY: key.toString("base64") });
+  let authStatus = 522;
   let verified = false, active = false, rpcCount = 0;
   const server = load("lib/gmailServer.ts", { "./gmailSecurity": security, "@supabase/supabase-js": { createClient: (url: string, credential: string) => {
     assert.equal(url, security.JOBS_PROJECT_URL); assert.equal(credential, "new-service-key");
-    return { auth: { getUser: async () => ({ data: { user: verified ? { id: userId } : null }, error: !verified }) },
+    return { auth: { getUser: async () => ({ data: { user: verified ? { id: userId } : null }, error: verified ? null : { status: authStatus } }) },
       rpc: async (name: string, params: any) => { rpcCount++; assert.equal(name, "calsie_gmail_transition"); assert.equal(params.p_action, "session_active"); assert.equal(params.p_user_id, userId); return { data: { ok: active }, error: null }; } };
   } } });
   const token = `header.${Buffer.from(JSON.stringify({ session_id: "33333333-3333-4333-8333-333333333333", sub: "forged-other-user" })).toString("base64url")}.signature`;
   try {
+    for (authStatus of [522, 503, 429, 0]) {
+      await assert.rejects(server.gmailUser(token), /GMAIL_AUTH_UNAVAILABLE/);
+      assert.equal(rpcCount, 0);
+    }
+    authStatus = 401;
     await assert.rejects(server.gmailUser(token), /GMAIL_AUTH_REQUIRED/); assert.equal(rpcCount, 0);
     verified = true; await assert.rejects(server.gmailUser(token), /GMAIL_AUTH_REQUIRED/); assert.equal(rpcCount, 1);
     active = true; assert.equal((await server.gmailUser(token)).id, userId);
