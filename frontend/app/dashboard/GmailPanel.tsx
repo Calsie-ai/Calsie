@@ -14,9 +14,10 @@ import {
 } from "./gmail-consent";
 
 type Props = {
-  gmailReady: boolean;
+  gmailReady: boolean | null;
   actionStates: ActionStateMap<DashboardActionKey>;
   onConnectGmail: (consent?: import("./gmail-consent").GmailConsent) => void;
+  onRetryStatus: () => void;
   onRevokeGmail: () => void;
 };
 
@@ -47,9 +48,22 @@ const PRIVACY_SECTIONS = [
   { heading: "Your account & your rights" },
 ] as const;
 
-export default function GmailPanel({ gmailReady, actionStates, onConnectGmail, onRevokeGmail }: Props) {
+export default function GmailPanel({ onRetryStatus, gmailReady, actionStates, onConnectGmail, onRevokeGmail }: Props) {
   const [privacyAccepted, setPrivacyAccepted] = useState(false);
   const [dedicatedEmailConfirmed, setDedicatedEmailConfirmed] = useState(false);
+
+  const checking = isActionLoading(actionStates, "verifyGmail");
+  if (gmailReady === null) {
+    return (
+      <section className="ws-gmail-card">
+        <h2>Gmail connection</h2>
+        <p role="status">{checking ? "Checking your saved connection…" : "We couldn’t verify your Gmail status. Check again before reconnecting."}</p>
+        <button type="button" className="ws-btn-primary" onClick={onRetryStatus}>
+          {checking ? "Retry now" : "Check Gmail status"}
+        </button>
+      </section>
+    );
+  }
 
   const gmailConsentComplete = privacyAccepted && dedicatedEmailConfirmed;
   const connectLoading = isActionLoading(actionStates, "connectGmail");

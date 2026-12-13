@@ -102,7 +102,8 @@ export default function DashboardWorkspace() {
   const [passedCount, setPassedCount] = useState(0);
   const [resumeReady, setResumeReady] = useState(false);
   const [resumeName, setResumeName] = useState("");
-  const [gmailReady, setGmailReady] = useState(false);
+  const [gmailReady, setGmailReady] = useState<boolean | null>(null);
+  const [gmailOwner, setGmailOwner] = useState<string>();
   const [notice, setNotice] = useState<AppNotice | null>(null);
   const [selectedTemplateActionId, setSelectedTemplateActionId] = useState("");
   const [pendingIntent, setPendingIntent] = useState<PendingIntentV1 | null>(null);
@@ -259,7 +260,7 @@ export default function DashboardWorkspace() {
     user,
   ]);
   useEffect(() => {
-    if (status !== "authenticated" || !session?.access_token) { setGmailReady(false); return; }
+    if (status !== "authenticated" || !session?.access_token) { setGmailReady(null); return; }
     // Wait for the return handler to remove OAuth parameters before checking once.
     const gmailReturn = parseExternalReturn(new URLSearchParams(query));
     if (gmailReturn?.kind === "gmail_connected" || gmailReturn?.kind === "gmail_error") return;
@@ -270,14 +271,20 @@ export default function DashboardWorkspace() {
     }, { replace: true, timeoutMs: ACTION_TIMEOUTS.gmail, errorMessage: "Could not check Gmail connection." }).then((outcome) => {
       if (!activeEffect) return;
       if (outcome.outcome === "success") {
+        setGmailOwner(user?.id);
         setGmailReady(outcome.value.connected);
+        if (gmailRetryNonce === 0) setNotice((current) => current?.message === "Could not verify the saved Gmail connection." ? null : current);
         if (!outcome.value.connected && gmailRetryNonce > 0) {
           setNotice({ type: "info", actionKey: "verifyGmail", message: "Gmail is disconnected. Connect Google to continue." });
         }
         if (outcome.value.connected && gmailRetryNonce > 0) reportSuccess("verifyGmail", `Gmail connected: ${outcome.value.gmail_email}.`);
       } else if (outcome.outcome === "error") {
-        setGmailReady(false);
-        reportError("verifyGmail", outcome.error, "Could not check Gmail connection. Try again.");
+        setGmailReady(null);
+        if (isSessionExpiryError(outcome.error)) {
+          reportError("verifyGmail", outcome.error, "Sign in again to check Gmail.");
+        } else {
+          setNotice({ type: "error", actionKey: "verifyGmail", message: "Could not verify the saved Gmail connection." });
+        }
       }
     });
     return () => { activeEffect = false; abortAction("verifyGmail"); };
@@ -747,7 +754,7 @@ export default function DashboardWorkspace() {
                   Continue to checkout
                 </button>
               ) : null}
-              {notice.actionKey === "verifyGmail"
+              {active !== "gmail" && notice.actionKey === "verifyGmail"
                 && notice.type === "error" ? (
                 <button
                   type="button"
@@ -784,7 +791,8 @@ export default function DashboardWorkspace() {
           onOpenOwnedAgent={openOwnedAgent}
           resumeReady={resumeReady}
           resumeName={resumeName}
-          gmailReady={gmailReady}
+          gmailReady={gmailOwner === user?.id ? gmailReady : null}
+          onRetryGmailStatus={() => setGmailRetryNonce((value) => value + 1)}
           actionStates={actionStates}
           selectedTemplateActionId={selectedTemplateActionId}
           approvedCount={approvedCount}
