@@ -178,3 +178,49 @@ test("callback records distinct token and permission failures", async () => {
     assert.equal(result.calls.at(-1)?.data.error_code, expected);
   }
 });
+
+test("status collapses concurrent checks, bounds retries before auth and isolates sessions", async () => {
+  let calls = 0;
+  const route = load("app/api/applix/gmail-status/route.ts", { [SERVER]: {
+    bearer: (req: Request) => req.headers.get("authorization"),
+    gmailUser: async (token: string) => { calls++; return { id: token }; },
+    transition: async (_action: string, id: string) => ({ connected: id === "first" }),
+  } });
+  const check = (authorization = "first") => route.GET(new Request("https://calsie.com.au/api/applix/gmail-status", { headers: { authorization } }));
+  const burst = await Promise.all(Array.from({ length: 100 }, () => check()));
+  assert.equal(calls, 1);
+  for (const response of burst) assert.equal((await response.json()).connected, true);
+  for (let i = 0; i < 4; i++) assert.equal((await check()).status, 200);
+  const limited = await check();
+  assert.equal(limited.status, 429);
+  assert.ok(Number(limited.headers.get("retry-after")) > 0);
+  assert.equal(calls, 5);
+  assert.equal((await (await check("second")).json()).connected, false);
+  assert.equal(calls, 6);
+});
+
+test("failed checks clear pending work and the retry budget resets after 30 seconds", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: 1000 });
+  let calls = 0;
+  const route = load("app/api/applix/gmail-status/route.ts", { [SERVER]: {
+    bearer: () => "same-session",
+    gmailUser: async () => { calls++; throw new Error("unavailable"); },
+    gmailFailure: () => new Response(null, { status: 503 }),
+  } });
+  const check = () => route.GET(new Request("https://calsie.com.au/api/applix/gmail-status"));
+  for (let i = 0; i < 5; i++) assert.equal((await check()).status, 503);
+  assert.equal((await check()).status, 429);
+  t.mock.timers.tick(30000);
+  assert.equal((await check()).status, 503);
+  assert.equal(calls, 6);
+});
+
+test("OAuth cleanup cannot trigger its own retry and panel changes do not recheck Gmail", () => {
+  const source = readFileSync(resolve(root, "app/dashboard/DashboardWorkspace.tsx"), "utf8");
+  const cleanup = source.slice(source.indexOf('if (paymentReturn || gmailReturn)'), source.indexOf('const gmailResult ='));
+  assert.match(cleanup, /setGmailRetryNonce/);
+  assert.doesNotMatch(cleanup, /\bgmailRetryNonce\b/);
+  const verification = source.slice(source.indexOf("if (waitingForGmailCleanup) return;"), source.indexOf("const receiveTrackerCounts"));
+  assert.match(verification, /gmail-status/);
+  assert.doesNotMatch(verification, /\b(query|reportError|returnPath)\b/);
+});
