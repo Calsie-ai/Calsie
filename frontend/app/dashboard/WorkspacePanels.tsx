@@ -70,7 +70,7 @@ export default function WorkspacePanels({
   campaign: CampaignRecord | null;
   resumeReady: boolean;
   resumeName: string;
-  gmailReady: boolean;
+  gmailReady: boolean | null;
   actionStates: ActionStateMap<DashboardActionKey>;
   selectedTemplateActionId: string;
   /** Live templates from the database; falls back to the static list. */
@@ -372,7 +372,7 @@ export default function WorkspacePanels({
   return (
     <section>
       <header><p>Workspace</p><h1>Welcome back</h1><span>Your Applix control centre.</span></header>
-      <div className="workspace-plan"><div><b>{resumeReady ? "Ready" : "Missing"}</b><span>resume</span></div><div><b>{gmailReady ? "Connected" : "Disconnected"}</b><span>Gmail</span></div><div><b>{status}</b><span>campaign</span></div><div><b>{CAMPAIGN_PLAN.hourly_email_limit}/hour</b><span>send limit</span></div></div>
+      <div className="workspace-plan"><div><b>{resumeReady ? "Ready" : "Missing"}</b><span>resume</span></div><div><b>{gmailReady === null ? "Unverified" : gmailReady ? "Connected" : "Disconnected"}</b><span>Gmail</span></div><div><b>{status}</b><span>campaign</span></div><div><b>{CAMPAIGN_PLAN.hourly_email_limit}/hour</b><span>send limit</span></div></div>
       <div className="workspace-card">
         <h3>{campaign?.name || "Set up your first campaign"}</h3>
         <p>{campaign ? `${campaignRole(campaign)} · ${campaignLocation(campaign)}` : "Browse agents, upload your resume, connect Gmail, and start."}</p>
